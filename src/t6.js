@@ -1,0 +1,9 @@
+const fs=require('fs');const sim=require('./eng.js')();
+eval(fs.readFileSync('defs.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('tpl.js','utf8').replace(/^const /gm,'var '));
+// every template with all-typical values must run; report time, losses
+const pick={Q:(c)=>c.p.vbr>=400?1:0,D:c=>/rect|inrush/.test(c.id0)?1:c.p.vbr>=5000?4:c.p.vbr<=200?2:0};
+for(const t of TPL){const ck=t.f();for(const c of ck.comps){const cl=DEF[c.t].cl;if(!cl)continue;c.id0=t.id;const i=c.t=='C'?(c.p.c<5e-6?2:0):pick[c.t]?pick[c.t](c):0;Object.assign(c.p,cl[i][1](c.p,{ipk:0,im:0}));if(c.t=='L')c.p.isat=0}ck.set.heat=true;const t0=Date.now(),r=sim(netlist(ck));if(r.err){console.log('FAIL',t.id,r.err);continue}
+ const ld=ck.comps.filter(c=>c.p.ld).map(c=>r.loss[c.name]).reduce((a,b)=>a+b,0),tot=Object.values(r.loss).reduce((a,b)=>a+b,0);console.log(t.id.padEnd(7),(Date.now()-t0)+'ms','st',r.steps,'f',r.fails,'load',ld.toFixed(1),'eff',(ld/tot*100).toFixed(1)+'%',Object.entries(r.temp).filter(([k])=>r.loss[k]>.3).map(([k,v])=>k+':'+r.loss[k].toFixed(2)+'W/'+v.toFixed(0)).join(' '),r.warn.join())}
+let ck=TPL.find(t=>t.id=='inrush').f();ck.comps.find(c=>c.t=='NT').p.r=.5;console.log('inrush .5',sim(netlist(ck)).warn);
+for(const[rg,i]of[[5,2.6],[50,2.6],[5,2]]){ck=TPL.find(t=>t.id=='real').f();ck.comps.find(c=>c.name=='Q1').p.rg=rg;if(i==2)ck.comps.find(c=>c.name=='L1').p.isat=2;const r=sim(netlist(ck));const j=r.sigs.findIndex(s=>s.c=='L1');let m=0;for(let k=r.t.length>>1;k<r.t.length;k++)m=Math.max(m,r.d[k*r.M+j]);console.log('real rg',rg,'isat',i,'Q1 W',r.loss.Q1.toFixed(3),'iLpk',m.toFixed(2))}
+for(const[d,is]of[[.42,0],[.42,2],[.44,2]]){ck=TPL.find(t=>t.id=='pp').f();ck.comps.find(c=>c.name=='Q1').p.d=d;ck.comps.find(c=>c.name=='TR1').p.isat=is;const r=sim(netlist(ck));const j=r.sigs.findIndex(s=>s.c=='Q1');let m=0;for(let k=r.t.length>>1;k<r.t.length;k++)m=Math.max(m,r.d[k*r.M+j]);console.log('pp',d,is,m.toFixed(2))}

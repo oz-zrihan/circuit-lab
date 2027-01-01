@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>סימולטור מעגלי הספק</title>
+<meta name="claude:search" content="A Hebrew touch-first circuit simulator for power electronics, made for a phone. Draw a schematic by dragging parts and wires, run a time-domain simulation, and read waveforms on a dark oscilloscope with probes, cursors and average, RMS and ripple values. Parts can be non-ideal, with ESR, saturation, diode recovery, switching and heat, and a table shows losses and temperatures. Opens with 18 ready circuits. Similar to LTspice, Falstad or EveryCircuit.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="סימולטור">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12181f);--panel:light-dark(#f1f3f5,#1b232c);--card:light-dark(#fff,#26303b);--ink:light-dark(#101820,#eef2f5);--mut:light-dark(#55606b,#a3afba);--line:light-dark(#d5dade,#36424e);--grid:light-dark(#d3d9de,#2b3641);--blue:light-dark(#1746a2,#8db4ff);--red:light-dark(#b8241a,#ff8f84);--yel:#ffc400;--part:light-dark(#fff,#12181f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Heebo,Arial,sans-serif;display:grid;grid-template:48px minmax(0,1fr) auto/minmax(0,1fr)}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;min-height:44px;min-width:44px;border-radius:8px;cursor:pointer;touch-action:manipulation;padding:0 10px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:-2px}
+button:disabled{opacity:.35}
+header{display:flex;align-items:center;gap:2px;background:#101820;color:#fff;padding:0 6px}
+header svg,#bar svg,.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+#name{flex:1;text-align:start;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
+#name span{overflow:hidden;text-overflow:ellipsis}#name svg{width:16px;height:16px;flex:none;margin:0}
+#run{background:var(--yel);color:#101820;font-weight:700;min-height:36px;padding:0 16px;min-width:84px}
+#stage{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#sch{width:100%;height:100%;display:block;direction:ltr;touch-action:none}
+#hint{position:absolute;inset-inline:8px;bottom:10px;text-align:center;pointer-events:none;font-size:14px}
+#hint span{background:var(--ink);color:var(--bg);border-radius:6px;padding:4px 10px;display:inline-block}#hint span:empty{display:none}
+#view{position:absolute;left:8px;top:8px;display:flex;gap:6px;direction:ltr}
+#view button,#bar{background:var(--card);border:1px solid var(--line)}
+#view button[aria-pressed=true]{background:var(--blue);color:var(--bg)}
+#bar{position:absolute;top:4px;z-index:1;left:50%;transform:translateX(-50%);display:flex;border-radius:10px;max-width:calc(100% - 8px);overflow-x:auto;scrollbar-width:none}#view[hidden]{display:none}
+#bar[hidden]{display:none}#bar button{flex:none;font-size:13px;padding:3px 5px;min-height:48px;min-width:44px}
+#dock{background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;max-height:58vh;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav{display:flex;border-bottom:1px solid var(--line);flex:none}
+nav button{flex:1;border-radius:0;color:var(--mut);font-weight:500;padding:0 4px}nav button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px var(--yel)}
+#body{overflow:auto;overscroll-behavior:contain;padding:10px 12px 12px}
+#cat{display:flex;gap:6px;overflow-x:auto;margin:0 -12px 8px;padding:0 12px;scrollbar-width:none}#cat button{flex:none;min-height:36px;font-size:14px;background:var(--card);border:1px solid var(--line)}#cat button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sec{border-top:1px solid var(--line);margin:12px 0 8px;padding-top:10px;font-weight:700;font-size:15px}.typ{display:flex;gap:6px;margin-bottom:8px}.typ button{background:var(--card);border:1px solid var(--line);font-size:14px;flex:none}
+.ld{width:100%;border-collapse:collapse;font-size:14px}.ld td,.ld th{padding:8px 3px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.ld th{font-size:13px;color:var(--mut);font-weight:500}.ld tr[data-c]{cursor:pointer}.ld .w{color:var(--red);font-size:13px;padding-top:0}.ld tr.hw td{border-bottom:0}.ld small{color:var(--mut);display:block}
+#pal{display:grid;grid-auto-flow:column;grid-template-rows:1fr 1fr;gap:6px;overflow-x:auto;margin:0 -12px;padding:0 12px;scrollbar-width:none}
+#pal button{width:84px;height:72px;background:var(--card);border:1px solid var(--line);font-size:13px;line-height:1.1;padding:4px;display:grid;grid-template-rows:38px 1fr;place-items:center}
+#pal svg{width:60px;height:36px;direction:ltr}
+.sy .a{fill:none;stroke:currentColor;stroke-width:.11}.sy .b{fill:none;stroke:currentColor;stroke-width:.2}.sy .c{fill:currentColor;stroke:currentColor;stroke-width:.05}
+h2{font-size:17px;margin:0 0 8px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px;align-items:center;margin-bottom:6px}.f label{font-size:15px}
+.v{display:flex;direction:ltr;gap:4px}.v input{flex:1;width:60px}.v select{width:76px}
+input,select{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 8px;font-size:16px;width:100%}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--blue);grid-column:1/-1;height:36px;direction:ltr}
+.num{font-family:"IBM Plex Mono",monospace;direction:ltr;unicode-bidi:isolate}
+#scope{background:#0e1620;color:#e6edf3;margin:-10px -12px -12px;padding:6px 8px 10px;min-height:150px}
+#scope .tl{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#scope .tl button{font-size:14px;min-height:40px;flex:none;background:#1c2835;padding:0 12px;margin:2px}#scope .tl button[aria-pressed=true]{background:#e6edf3;color:#0e1620}
+.lane{margin-top:4px}.lh{display:flex;align-items:center;gap:8px;font-size:13px}.lh b{font-weight:700;white-space:nowrap}.lh .num{flex:1;font-size:13px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c3ced8}
+.lh button{min-width:36px;min-height:32px;padding:0;color:#a3afba}
+#lanes{touch-action:none}#lanes canvas{width:100%;height:78px;display:block;background:#0a1018;border-radius:4px}
+#axis{height:20px!important;background:none!important}
+.msg{font-size:14px;margin:6px 4px;color:#ffd35c}.msg.e{color:#ff9d94}#scope p{margin:8px 4px;font-size:14px}
+dialog{border:0;padding:0;margin:0;width:100%;max-width:100%;height:100%;max-height:100%;background:var(--bg);color:var(--ink)}
+dialog .top{position:sticky;top:0;background:#101820;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 6px;height:48px;z-index:1}dialog .top b{padding-inline-start:10px}
+dialog .in{padding:12px 16px 40px;max-width:760px;margin:auto}
+dialog h3{margin:22px 0 4px;font-size:17px}
+.row{display:flex;border-bottom:1px solid var(--line);align-items:center}.row>button:first-child{flex:1;text-align:start;padding:10px 4px;min-height:56px;border-radius:0}.row small{display:block;color:var(--mut);font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.btns button{background:var(--panel);border:1px solid var(--line);font-size:15px;padding:0 14px}.btns .pri{background:var(--yel);color:#101820;border-color:var(--yel);font-weight:700}
+textarea{width:100%;height:110px;direction:ltr;font:16px "IBM Plex Mono",monospace;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+#info p{margin:0 0 8px;max-width:65ch}.lim{border-top:1px solid var(--line);padding-top:8px;margin-top:12px}.lim ul{margin:4px 0;padding-inline-start:20px}
+.st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.st div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;color:var(--mut)}.st .num{display:block;font-size:15px;color:var(--ink);text-align:right}
+@media(min-width:900px){body{grid-template:48px minmax(0,1fr)/minmax(0,1fr) 440px}header{grid-column:1/-1}#dock{max-height:none;border-top:0;border-inline-start:1px solid var(--line)}#body{flex:1}#pal{grid-auto-flow:row;grid-template:none;grid-template-columns:repeat(4,1fr)}#pal button{width:auto}#scope{min-height:100%}#lanes canvas{height:110px}}
+@media(max-height:480px) and (max-width:899px){body{grid-template:48px minmax(0,1fr)/minmax(0,1fr) 46%}header{grid-column:1/-1}#dock{max-height:none}}
+</style></head><body>
+<header>
+<button id="name" aria-label="מעגלים"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><span></span></button>
+<button id="undo" aria-label="ביטול פעולה"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+<button id="redo" aria-label="ביצוע מחדש"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+<button id="run">הרצה</button>
+</header>
+<main id="stage"><svg id="sch" aria-label="סכמה"></svg><div id="hint" role="status"><span></span></div>
+<div id="view"><button id="fit" aria-label="התאמה למסך"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="wire" aria-pressed="false" aria-label="מצב חיווט"><svg class="ic" viewBox="0 0 24 24"><path d="M5 19h7V5h7"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="5" r="1.6"/></svg></button></div>
+<div id="bar" hidden></div></main>
+<section id="dock"><nav role="tablist"><button data-t="parts" role="tab">רכיבים</button><button data-t="scope" role="tab">סקופ</button><button data-t="loads" role="tab">עומסים</button><button data-t="set" role="tab">הגדרות</button><button data-t="info" role="tab">הסבר</button></nav><div id="body"></div></section>
+<dialog id="lib"></dialog>
+<script>
+/*ENGINE*/
+/*DEFS*/
+/*TPL*/
+</script>
+<script>{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),clone=o=>JSON.parse(JSON.stringify(o));
+const PRE=[[1e9,'G'],[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n'],[1e-12,'p']];
+const pfx=v=>{const a=Math.abs(v);if(!a||!isFinite(a))return PRE[3];return PRE.find(p=>a>=p[0]*.99995)||PRE[7]};
+const fmt=(v,u='',d=3)=>{if(v===undefined||!isFinite(v))return'–';if(Math.abs(v)<1e-13)v=0;const p=u=='%'?PRE[3]:pfx(v);return String(+(v/p[0]).toPrecision(d))+(u||p[1]?' '+p[1]+u:'')};
+const COL=['#ffd21f','#4fd8ff','#ff8fc4','#9be36b','#ffa25c','#b9a5ff'];
+const LS={get(k){try{return JSON.parse(localStorage.getItem('pw.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('pw.'+k,JSON.stringify(v));return true}catch(e){return false}}};
+let ck,cur={tpl:'buck'},sel=null,tab='scope',wireMode=false,insp=false,af=true,N=null,past=[],future=[],T={x:0,y:0,s:16},temp=null,res=null,stale=false,view=null,cursors=null,err='',busy=null,lastMs=0,msgT=0;
+let mine=LS.get('mine')||{};
+
+/* ---------- ציור הסכמה ---------- */
+const svg=$('#sch'),U=20;
+const symG=(t,p,r,m)=>{const s=SYM[t](p);return`<g class="sy" transform="rotate(${(r&3)*90}) scale(${m?-1:1},1)">${s.a?`<path class="a" d="${s.a}"/>`:''}${s.c?`<path class="c" d="${s.c}"/>`:''}${s.b?`<path class="b" d="${s.b}"/>`:''}</g>`};
+const UNIT=c=>{const f=DEF[c.t].f.find(f=>f.k==DEF[c.t].main);return f?f.u:''};
+const pwmOf=p=>p.drive=='pwm'?'PWM '+fmt(p.d*100)+'%'+(p.ph?' ∠'+fmt(p.ph)+'°':''):p.drive=='comp'?'NOT '+p.of:'';
+function valText(c){const p=c.p;if(SW(c.t))return pwmOf(p);if(c.t=='XP')return`${fmt(p.n1)}:${fmt(p.n1)}:${fmt(p.n2)}:${fmt(p.n2)}`;if(c.t=='CT')return fmt(p.n1)+':'+fmt(p.n2);if(c.t=='LO')return p.mode=='p'?fmt(p.pw,'W'):fmt(p.i,'A');if(c.t=='PT')return fmt(p.r,'Ω')+' '+fmt(p.pos*100)+'%';if(c.t=='V'||c.t=='I')return fmt(p.v,UNIT(c))+(p.mode=='sin'?' ~':p.mode=='tri'?' △':'');if(c.t=='X'||c.t=='Y')return fmt(p.n1)+':'+fmt(p.n2)+(c.t=='Y'?':'+fmt(p.n2):'');return DEF[c.t].main?fmt(p[DEF[c.t].main],UNIT(c)):c.t=='T'?'TL431':''}
+function label(c){if(c.t=='G')return c.p.iso?`<text x="${c.x}" y="${c.y+2.3}" class="l" text-anchor="middle">SGND</text>`:'';
+  if(c.t=='B')return`<text x="${c.x+(c.m?-1:1)}" y="${c.y+.25}" class="l n" text-anchor="${c.m?'end':'start'}">${esc(c.p.txt)}</text>`;
+  const v=c.r&1,two=DEF[c.t].pins.length==2||c.t=='H'||c.t=='TR'||c.t=='PT',X4='X Y XP CT'.includes(c.t)&&c.t!='C'&&c.t!='T'&&c.t!='P';let x,y,a='start',one=false;
+  if(SW(c.t)||c.t=='N'||c.t=='NP'){if(!v){const s=(c.m?-1:1)*((c.r&2)?-1:1);x=c.x+s*1.5;y=c.y-.1;a=s<0?'end':'start'}else{x=c.x;y=c.y+(rot(1,0,c.r,c.m)[1]>0?2.2:-2.4);a='middle'}}
+  else if(two&&v){x=c.x+1.3;y=c.y-.1}
+  else if(two){x=c.x;y=c.y-(c.t=='L'||c.t=='R'||c.t=='FU'?.75:c.t=='LD'?1.8:1.25);a='middle';one=true}
+  else if(X4){x=c.x;y=c.y+3.1;a='middle'}
+  else if(c.t=='T'){x=c.x+1.1;y=c.y-.1}
+  else{x=c.x;y=c.y-2.1;a='middle';one=true}
+  const t=valText(c);return one?`<text x="${x}" y="${y}" class="l" text-anchor="${a}"><tspan class="n">${esc(c.name)}</tspan> ${esc(t)}</text>`:`<text x="${x}" y="${y}" class="l n" text-anchor="${a}">${esc(c.name)}</text><text x="${x}" y="${y+.95}" class="l" text-anchor="${a}">${esc(t)}</text>`}
+const wd=w=>'M'+wpts(w).map(p=>p.join(' ')).join('L');
+function draw(){
+  N=nets(ck);const cnt={};const add=(x,y,k=1)=>{const q=x+','+y;cnt[q]=(cnt[q]||0)+k};
+  let pinH='';for(const c of ck.comps)for(const[x,y]of pinsOf(c)){add(x,y);pinH+=`<circle cx="${x}" cy="${y}" r=".17" class="pin"/>`}
+  for(const w of ck.wires){add(w.x1,w.y1);add(w.x2,w.y2)}
+  let dots='';for(const q in cnt){const[x,y]=q.split(',').map(Number);let k=cnt[q];for(const w of ck.wires)if(!(w.x1==x&&w.y1==y)&&!(w.x2==x&&w.y2==y)&&onWire(w,x,y))k+=2;if(k>2)dots+=`<circle cx="${x}" cy="${y}" r=".24" fill="currentColor"/>`}
+  const r=svg.getBoundingClientRect();
+  let pr='';ck.probes.forEach((p,i)=>{const c=ck.comps.find(c=>c.id==p.c);if(!c)return;const col=COL[i%6];
+    if(p.k=='v'){const[x,y]=pinsOf(c)[p.pin]||[c.x,c.y];pr+=`<circle cx="${x}" cy="${y}" r=".42" fill="${col}" stroke="#101820" stroke-width=".1"/>`}
+    else{const[a,b]=c.r&1?[-1.35,0]:[0,1.35];pr+=`<rect x="${c.x+a-.42+(i%2?.5:-.5)*(a?0:1)}" y="${c.y+b-.42+(i%2?.5:-.5)*(a?1:0)}" width=".84" height=".84" rx=".15" fill="${col}" stroke="#101820" stroke-width=".1"/>`}});
+  const gp=T.s<9?0:1;
+  svg.innerHTML=`<defs><pattern id="gr" width="1" height="1" patternUnits="userSpaceOnUse" x="-.5" y="-.5"><circle cx=".5" cy=".5" r=".06" fill="var(--grid)"/></pattern></defs><g transform="translate(${T.x} ${T.y}) scale(${T.s})" style="color:var(--ink)">
+  <style>.l{font:17.6px Heebo,Arial,sans-serif;fill:var(--mut)}.n{font-weight:700;fill:var(--ink)}.w{fill:none;stroke:currentColor;stroke-width:.11;stroke-linejoin:round}.pin{fill:var(--part);stroke:currentColor;stroke-width:.07}</style>
+  ${gp?`<rect x="${-T.x/T.s}" y="${-T.y/T.s}" width="${r.width/T.s}" height="${r.height/T.s}" fill="url(#gr)"/>`:''}
+  ${ck.wires.map(w=>(sel&&sel.w==w.id?`<path d="${wd(w)}" fill="none" stroke="var(--yel)" stroke-width=".5"/>`:'')+`<path class="w" d="${wd(w)}"/>`).join('')}
+  ${ck.comps.map(c=>{const b=box(c);return(sel&&sel.c==c.id?`<rect x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" rx=".5" fill="var(--yel)" opacity=".38"/>`:'')+`<g transform="translate(${c.x} ${c.y})">${symG(c.t,c.p,c.r,c.m)}</g>`}).join('')}
+  ${dots}${pinH}${ck.comps.map(label).join('').replace(/<text x="([^"]+)" y="([^"]+)"/g,'<text transform="translate($1 $2) scale(.05)"')}${pr}
+  ${temp?`<path d="${wd(temp)}" fill="none" stroke="var(--blue)" stroke-width=".18"/><circle cx="${temp.x2}" cy="${temp.y2}" r="1.5" fill="none" stroke="var(--blue)" stroke-width="${temp.hit?.25:.08}"/>`:''}</g>`;
+  $('#name span').textContent=ck.name;$('#undo').disabled=!past.length;$('#redo').disabled=!future.length}
+function box(c){const q=DEF[c.t].pins.length;let h=c.t=='G'?[-1,-.2,1,1.6]:c.t=='B'?[-.4,-.7,3,.7]:q==2||c.t=='H'||c.t=='TR'||c.t=='PT'?[-1.5,-1.1,1.5,1.1]:SW(c.t)||c.t=='N'||c.t=='NP'?[-1.3,-1.5,1.4,1.5]:['X','Y','XP','CT'].includes(c.t)?[-1.6,-2.3,1.6,2.3]:c.t=='T'?[-1,-1.2,1,1.2]:[-1.7,-1.9,1.7,1.9];
+  const[a,b]=rot(h[0],h[1],c.r,c.m),[d,e]=rot(h[2],h[3],c.r,c.m);return[c.x+Math.min(a,d),c.y+Math.min(b,e),c.x+Math.max(a,d),c.y+Math.max(b,e)]}
+function fit(){af=true;const r=svg.getBoundingClientRect();if(!ck.comps.length){T={x:r.width/2,y:r.height/2,s:20};draw();return}
+  let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const q of ck.comps){const z=box(q);a=Math.min(a,z[0]);b=Math.min(b,z[1]-1);c=Math.max(c,z[2]+(q.r&1?2.5:0));d=Math.max(d,z[3])}for(const w of ck.wires){b=Math.min(b,w.y1,w.y2);d=Math.max(d,w.y1,w.y2);a=Math.min(a,w.x1);c=Math.max(c,w.x2)}
+  const top=52,s=Math.max(6,Math.min(30,(r.width-20)/(c-a),(r.height-top-8)/(d-b)));T={s,x:(r.width-s*(a+c))/2,y:(r.height+top-8-s*(b+d))/2};draw()}
+
+function reveal(){ // שומר על הזום, ומזיז רק אם הרכיב הנבחר מוסתר
+  const r=svg.getBoundingClientRect(),c=sel&&sel.c&&ck.comps.find(c=>c.id==sel.c);if(c){const x=c.x*T.s+T.x,y=c.y*T.s+T.y,m=Math.min(2.5*T.s,r.height/4),X=Math.max(m,Math.min(r.width-m,x)),Y=Math.max(52+m,Math.min(r.height-m,y));T={...T,x:T.x+X-x,y:T.y+Y-y}}draw()}
+/* ---------- עריכה ---------- */
+const snap=()=>{const{info,...k}=ck;return JSON.stringify(k)};
+function edit(fn,quiet){const b=snap();fn();if(snap()==b){draw();return}past.push(b);if(past.length>80)past.shift();future=[];own();changed(quiet)}
+function own(){if(cur.tpl){cur={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)};if(!/עותק|חדש/.test(ck.name))ck.name+=' – עותק'}}
+function changed(quiet){stale=true;save();draw();bar();if(!quiet)dock();auto()}
+function undoTo(a,b){if(!a.length)return;b.push(snap());const info=ck.info;ck=JSON.parse(a.pop());ck.info=info;if(sel&&!ck.comps.some(c=>c.id==sel.c)&&!ck.wires.some(w=>w.id==sel.w))sel=null;changed()}
+$('#undo').onclick=()=>undoTo(past,future);$('#redo').onclick=()=>undoTo(future,past);
+const uid=p=>{let i=1;while(ck.comps.some(c=>c.id==p+i)||ck.wires.some(w=>w.id==p+i))i++;return p+i};
+const newName=t=>{const p=DEF[t].pre;let i=1;while(ck.comps.some(c=>c.name==p+i))i++;return p+i};
+function move(c,fn){const a=pinsOf(c);fn();const b=pinsOf(c);a.forEach(([x,y],i)=>{const other=ck.comps.some(o=>o!==c&&pinsOf(o).some(q=>q[0]==x&&q[1]==y));if(other)return;for(const w of ck.wires){if(w.x1==x&&w.y1==y&&!w._1){[w.x1,w.y1]=b[i];w._1=1}if(w.x2==x&&w.y2==y&&!w._2){[w.x2,w.y2]=b[i];w._2=1}}});for(const w of ck.wires){delete w._1;delete w._2}}
+const tidy=()=>ck.wires=ck.wires.filter(w=>w.x1!=w.x2||w.y1!=w.y2);
+const ctxOf=c=>{const o={ipk:0,im:0};if(!res)return o;for(const[k,q]of[['ipk','i'],['im','im']]){const f=sigF({k:q,c:c.id});if(f){const e=res.t[res.t.length-1],s=stats(f,[e*.8,e]);o[k]=Math.max(Math.abs(s.mx),Math.abs(s.mi))}}return o};
+function addPart(t){const r=svg.getBoundingClientRect();let x=Math.round((r.width/2-T.x)/T.s),y=Math.round((r.height/2-T.y)/T.s);
+  const free=(x,y)=>!ck.comps.some(c=>Math.abs(c.x-x)<4&&Math.abs(c.y-y)<4)&&!ck.wires.some(w=>onWire(w,x,y)||onWire(w,x-2,y)||onWire(w,x+2,y));
+  o:for(let d=0;d<30;d++)for(let i=-d;i<=d;i++)for(let j=-d;j<=d;j++)if(Math.max(Math.abs(i),Math.abs(j))==d&&free(x+i,y+j)){x+=i;y+=j;break o}
+  edit(()=>{const c={id:uid('c'),t,name:newName(t),x,y,r:0,m:0,p:clone(DEF[t].p)};if(SW(t)){const q=ck.comps.find(c=>SW(c.t)&&c.p.drive=='pwm');if(q)c.p.of=q.name}if(DEF[t].cl&&!LS.get('idealNew'))Object.assign(c.p,DEF[t].cl[0][1](c.p,ctxOf(c)));ck.comps.push(c);sel={c:c.id};insp=false});
+  const sx=x*T.s+T.x,sy=y*T.s+T.y;if(sx<50||sy<90||sx>r.width-50||sy>r.height-50)fit();af=false;hint('גררו את הרכיב למקום, ומתחו חוט מהעיגול שבקצה שלו')}
+function hint(t,ms=3500){$('#hint span').textContent=t;clearTimeout(msgT);if(t&&ms)msgT=setTimeout(()=>$('#hint span').textContent='',ms)}
+
+/* ---------- מגע ---------- */
+const P=new Map();let g=null;const W=e=>{const r=svg.getBoundingClientRect();return[(e.clientX-r.left-T.x)/T.s,(e.clientY-r.top-T.y)/T.s]};
+function near(x,y,rad,skip){let b=null,bd=rad;for(const c of ck.comps)pinsOf(c).forEach(([a,d],i)=>{const q=Math.hypot(a-x,d-y);if(q<bd&&!(skip&&skip[0]==a&&skip[1]==d)){bd=q;b={x:a,y:d,c,i}}});return b}
+function nearWire(x,y,rad){let b=null,bd=rad;for(const w of ck.wires){const q=wpts(w);for(let i=1;i<q.length;i++){const[a,c]=q[i-1],[d,e]=q[i],l=Math.hypot(d-a,e-c)||1,t=Math.max(0,Math.min(1,((x-a)*(d-a)+(y-c)*(e-c))/l/l)),px=a+t*(d-a),py=c+t*(e-c),z=Math.hypot(px-x,py-y);if(z<bd){bd=z;b={w,x:Math.round(px),y:Math.round(py)}}}}return b}
+const hitC=(x,y)=>{let b=null,bd=1e9;for(const c of ck.comps){const q=box(c),m=Math.max(0,.3);if(x>q[0]-m&&x<q[2]+m&&y>q[1]-m&&y<q[3]+m){const d=Math.hypot(x-c.x,y-c.y);if(d<bd){bd=d;b=c}}}return b};
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  if(P.size==2){if(g&&g.k=='move'&&g.b)restore(g.b);temp=null;const[a,b]=[...P.values()];af=false;g={k:'pinch',d:Math.hypot(a[0]-b[0],a[1]-b[1]),m:[(a[0]+b[0])/2,(a[1]+b[1])/2],t:{...T}};draw();return}
+  if(P.size>2)return;const[x,y]=W(e),rad=Math.min(1.4,Math.max(.8,17/T.s)),pin=near(x,y,rad),c=hitC(x,y),wr=nearWire(x,y,Math.max(.6,14/T.s));
+  const inBody=c&&pin&&Math.hypot(x-c.x,y-c.y)<Math.hypot(x-pin.x,y-pin.y);
+  g={k:'tap',sx:e.clientX,sy:e.clientY,x,y,c,pin:pin&&!inBody?pin:null,w:wr,t:{...T}};
+  if(wireMode){const q=pin||wr||{x:Math.round(x),y:Math.round(y)};g.from=[q.x,q.y]}else if(g.pin&&c?.t!='G'||g.pin&&!c)g.from=[pin.x,pin.y]});
+function restore(b){const i=ck.info;ck=JSON.parse(b);ck.info=i}
+svg.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!g)return;P.set(e.pointerId,[e.clientX,e.clientY]);
+  if(g.k=='pinch'&&P.size>=2){const[a,b]=[...P.values()],r=svg.getBoundingClientRect(),d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=Math.max(6,Math.min(70,g.t.s*d/g.d)),k=s/g.t.s;T={s,x:m[0]-r.left-(g.m[0]-r.left-g.t.x)*k,y:m[1]-r.top-(g.m[1]-r.top-g.t.y)*k};draw();return}
+  const dx=e.clientX-g.sx,dy=e.clientY-g.sy;
+  if(g.k=='tap'){if(Math.hypot(dx,dy)<7)return;
+    if(g.from){g.k='wire';g.b=Math.abs(dy)>Math.abs(dx)?1:0}else if(g.c){g.k='move';g.b=snap();g.o=[g.c.x,g.c.y];g.id=g.c.id;sel={c:g.id};insp=false;af=false;bar()}else{g.k='pan';af=false}}
+  const[x,y]=W(e);
+  if(g.k=='pan'){T={...T,x:g.t.x+dx,y:g.t.y+dy};draw()}
+  else if(g.k=='wire'){const rad=Math.max(.9,16/T.s),p=near(x,y,rad,g.from),w=!p&&nearWire(x,y,rad*.8),q=p||w||{x:Math.round(x),y:Math.round(y)};temp={x1:g.from[0],y1:g.from[1],x2:q.x,y2:q.y,b:g.b,hit:!!(p||w)};
+    hint(p?'יתחבר אל '+p.c.name+' · '+DEF[p.c.t].pins[p.i][2]:w?'יתחבר לחוט':'קצה חופשי',0);draw()}
+  else if(g.k=='move'){const nx=Math.round(g.o[0]+dx/T.s),ny=Math.round(g.o[1]+dy/T.s);const c=ck.comps.find(c=>c.id==g.id);if(nx!=c.x||ny!=c.y){restore(g.b);const q=ck.comps.find(c=>c.id==g.id);move(q,()=>{q.x=nx;q.y=ny});draw()}}});
+function up(e){if(!P.has(e.pointerId))return;P.delete(e.pointerId);if(!g)return;const q=g;
+  if(q.k=='pinch'){g=P.size?{k:'none'}:null;return}g=null;
+  if(q.k=='wire'&&temp){const t=temp;temp=null;hint('');if(e.type=='pointerup'&&(t.x1!=t.x2||t.y1!=t.y2)){edit(()=>{const w={id:uid('w'),x1:t.x1,y1:t.y1,x2:t.x2,y2:t.y2,b:t.b};ck.wires.push(w);sel=null})}else draw();return}
+  if(q.k=='move'){const a=snap();if(a!=q.b){past.push(q.b);future=[];own();tidy();changed()}return}
+  if(q.k=='tap')tap(q)}
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('wheel',e=>{af=false;e.preventDefault();const r=svg.getBoundingClientRect(),s=Math.max(6,Math.min(70,T.s*Math.exp(-e.deltaY*.002))),k=s/T.s,x=e.clientX-r.left,y=e.clientY-r.top;T={s,x:x-(x-T.x)*k,y:y-(y-T.y)*k};draw()},{passive:false});
+function tap(q){if(tab=='scope'&&(q.pin||(!q.c&&q.w))){const p=q.pin||q.w;probeV(p.x,p.y);return}
+  if(q.c)sel={c:q.c.id};else if(q.pin)sel={c:q.pin.c.id};else if(q.w)sel={w:q.w.w.id};else sel=null;insp=!!(sel&&sel.c);
+  draw();bar();if(tab!='scope'){if(sel&&sel.c&&tab!='parts')tab='parts';dock()}}
+function pinAt(net){for(const c of ck.comps){if(c.t=='G'||c.t=='B')continue;const i=N.cn[c.id].indexOf(net);if(i>=0)return[c,i]}return null}
+function probeV(x,y){const net=N.pt[x+','+y];if(net===undefined)return;if(!net){hint('זו ההארקה, 0 וולט. בחרו נקודה אחרת');return}
+  const i=ck.probes.findIndex(p=>p.k=='v'&&N.cn[p.c]&&N.cn[p.c][p.pin]==net);if(i>=0){edit(()=>ck.probes.splice(i,1),1);scope();return}
+  let c=near(x,y,.1);const q=c?[c.c,c.i]:pinAt(net);if(!q)return;toggleProbe({k:'v',c:q[0].id,pin:q[1]})}
+function toggleProbe(p){const i=ck.probes.findIndex(q=>q.k==p.k&&q.c==p.c&&q.pin==p.pin);if(i<0&&ck.probes.length>=6){hint('אפשר עד 6 מדידות. הסירו אחת קודם');return}edit(()=>{if(i>=0)ck.probes.splice(i,1);else ck.probes.push(p)},1);if(tab!='scope'){tab='scope';dock();af=true}else scope();if(!res&&!busy)run()}
+const canI=c=>!'GB'.includes(c.t);
+function bar(){const b=$('#bar');$('#view').hidden=!!sel;if(!sel){b.hidden=true;return}b.hidden=false;const c=sel.c&&ck.comps.find(c=>c.id==sel.c);
+  const B=(k,l,d)=>`<button data-a="${k}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${l}</button>`;
+  b.innerHTML=(c?B('rot','סובב','M20 11a8 8 0 1 0-2 6M20 4v7h-7')+B('mir','הפוך','M12 3v18M8 7l-5 5 5 5zM16 7l5 5-5 5z')+B('dup','שכפל','M8 8h12v12H8zM4 16V4h12')+(canI(c)?B('i','זרם','M3 12h18M15 6l6 6-6 6')+(c.t!='K'?B('u','מתח','M4 5l8 15 8-15'):'')+('X Y XP CT O'.split(' ').includes(c.t)?B('i2',c.t=='XP'?'ראשוני 2':c.t=='O'?'LED':'משני','M3 8h14M13 4l4 4-4 4M3 17h18'):''):'')+(tab!='parts'||!insp?B('val','ערכים','M4 7h16M4 12h16M4 17h10'):''):B('bend','הפוך פינה','M5 19V5h14'))+B('del','מחק','M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13');
+  b.onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;const c=sel&&sel.c&&ck.comps.find(c=>c.id==sel.c);
+    if(a=='rot')edit(()=>{move(c,()=>c.r=(c.r+1)&3);tidy()},1);if(a=='mir')edit(()=>{move(c,()=>{c.m=c.m?0:1;if(c.r&1)c.r=(c.r+2)&3});tidy()},1);
+    if(a=='dup')edit(()=>{const d=clone(c);d.id=uid('c');d.name=newName(c.t);d.x+=3;d.y+=3;ck.comps.push(d);sel={c:d.id}});
+    if(a=='del')edit(()=>{if(c){ck.comps=ck.comps.filter(o=>o!==c);ck.probes=ck.probes.filter(p=>p.c!=c.id)}else ck.wires=ck.wires.filter(w=>w.id!=sel.w);sel=null});
+    if(a=='bend')edit(()=>{const w=ck.wires.find(w=>w.id==sel.w);w.b=w.b?0:1},1);
+    if(['i','u','i2','im'].includes(a))toggleProbe({k:a,c:c.id});if(a=='val'){insp=true;tab='parts';dock();bar()}}}
+$('#fit').onclick=fit;$('#wire').onclick=()=>{wireMode=!wireMode;$('#wire').setAttribute('aria-pressed',wireMode);hint(wireMode?'מצב חיווט: כל גרירה מותחת חוט':'')};
+
+/* ---------- לשוניות ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;dock();bar();af=true;requestAnimationFrame(fit)});
+function dock(){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==tab));const b=$('#body');
+  if(tab=='parts')sel&&sel.c&&insp?inspector(b):palette(b);else if(tab=='scope')scope();else if(tab=='loads')loads(b);else if(tab=='set')settings(b);else info(b);
+}
+let cat='';
+function palette(b){b.innerHTML='<div id="cat">'+[['','הכול'],...Object.entries(CAT)].map(([k,l])=>`<button data-k="${k}" aria-pressed="${k==cat}">${l}</button>`).join('')+'</div><div id="pal">'+ORDER.filter(t=>!cat||DEF[t].g==cat).map(t=>`<button data-p="${t}"><svg viewBox="${t=='G'?'-3 -.8 6 3.2':t=='B'?'-2.2 -1.3 5 2.6':t=='LD'?'-2.8 -1.8 5.6 3':DEF[t].pins.length==2?'-2.4 -1.4 4.8 2.8':'-2.8 -2.3 5.6 4.6'}">${symG(t,DEF[t].p,0,0)}</svg>${DEF[t].n}</button>`).join('')+'</div>';$('#pal').onclick=e=>{const t=e.target.closest('button');if(t)addPart(t.dataset.p)};$('#cat').onclick=e=>{const t=e.target.closest('button');if(!t)return;const x=$('#cat').scrollLeft;cat=t.dataset.k;palette(b);$('#cat').scrollLeft=x}}
+const PLAIN=['%','°','','%/°C','°C','°C/W','K','J/°C','A²s','V/s'];
+function field(f,val,id){if(f.q)return`<select id="${id}">${ck.comps.filter(c=>SW(c.t)&&c.id!=sel.c&&c.p.drive=='pwm').map(c=>`<option ${c.name==val?'selected':''}>${esc(c.name)}</option>`).join('')||'<option value="">אין טרנזיסטור PWM</option>'}</select>`;
+  if(f.o)return`<select id="${id}">${Object.entries(f.o).map(([k,l])=>`<option value="${k}" ${String(val)==k?'selected':''}>${l}</option>`).join('')}</select>`;
+  if(f.t)return`<input id="${id}" dir="ltr" maxlength="12" value="${esc(val)}">`;
+  const v=val*(f.s||1);if(PLAIN.includes(f.u))return`<div class="v"><input id="${id}" inputmode="decimal" value="${+v.toPrecision(6)}"><select disabled aria-hidden="true"><option>${f.u?'\u200e'+f.u:'×'}</option></select></div>`;
+  const p=pfx(v);return`<div class="v"><input id="${id}" inputmode="decimal" value="${+(v/p[0]).toPrecision(6)}"><select id="${id}-u" aria-label="יחידה">${PRE.map(q=>`<option value="${q[0]}" ${q==p?'selected':''}>${q[1]+f.u}</option>`).join('')}</select></div>`}
+function readF(f,id){const el=$('#'+id);if(f.q||f.t)return el.value.trim()||undefined;if(f.o)return f.b?el.value=='true':el.value;
+  let s=el.value.replace(',','.').replace('−','-').trim();let m=s.match(/^(-?[\d.]+(?:e-?\d+)?)\s*([GMkmuµnp]?)$/i);if(!m||!isFinite(+m[1]))return undefined;const u=$('#'+id+'-u');let k=u?+u.value:1;if(m[2]){const q=PRE.find(p=>p[1]==(m[2]=='u'?'µ':m[2]=='K'?'k':m[2]));if(q)k=q[0]}return+m[1]*k/(f.s||1)}
+const BAD={r:v=>v>0,c:v=>v>0,l:v=>v>0,lm:v=>v>0,n1:v=>v>0,n2:v=>v>0,f:v=>v>0,ron:v=>v>0,d:v=>v>=0&&v<=1,dmax:v=>v>0&&v<=1,vz:v=>v>0,vbr:v=>v>0,beta:v=>v>0,gbw:v=>v>0,fsw:v=>v>0,tstop:v=>v>0,coss:v=>v>=0,lk:v=>v>=0,esr:v=>v>=0,dcr:v=>v>=0,rs:v=>v>=0,rw:v=>v>=0,dead:v=>v>=0,tstart:v=>v>=0,t1:v=>v>=0,t2:v=>v>=0,pos:v=>v>=0&&v<=1,pw:v=>v>0,vmin:v=>v>0,inom:v=>v>0,i2t:v=>v>0,b:v=>v>0,cth:v=>v>0,drop:v=>v>=0&&v<=.95,...Object.fromEntries('esl rp cj trr rg ciss crss isat cp rc cw rw2 sr ton td hys cbe cbc rth tmax vmax imax tc'.split(' ').map(k=>[k,v=>v>=0])),gfs:v=>v>0,vdr:v=>v>0,ro:v=>v>0};
+function bind(root,fs,obj,pre,after){for(const f of fs){const id=pre+f.k,el=$('#'+id);if(!el)continue;const go=()=>{const v=readF(f,id);if(v===undefined||(BAD[f.k]&&!BAD[f.k](v))){hint('הערך של "'+f.l+'" לא תקין');after();return}edit(()=>obj()[f.k]=v,1);after(f)};el.onchange=go;const u=$('#'+id+'-u');if(u)u.onchange=go}}
+function inspector(b){const c=ck.comps.find(c=>c.id==sel.c);if(!c){sel=null;return palette(b)}const d=DEF[c.t],fs=d.f.filter(f=>!f.if||f.if(c.p));
+  const row=f=>`<div class="f"><label for="p-${f.k}">${f.l}</label>${field(f,c.p[f.k],'p-'+f.k)}${f.k=='d'||f.sl?`<input type="range" id="sl" data-k="${f.k}" min="1" max="99" value="${Math.round(c.p[f.k]*100)}" aria-label="${f.l}">`:''}</div>`,nx=fs.filter(f=>f.g=='x'),nr=fs.filter(f=>f.g=='r');
+  b.innerHTML=`<h2><span>${d.n} <span class="num">${esc(c.name)}</span></span><button id="close" aria-label="סגירה"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h2>`+fs.filter(f=>!f.g).map(row).join('')+(SW(c.t)&&c.p.drive=='pwm'?`<p style="font-size:14px;margin:4px 0">תדר המיתוג משותף לכל המעגל: <bdi class="num">${fmt(ck.set.fsw,'Hz')}</bdi>, בלשונית הגדרות.</p>`:'')+'<div id="stress"></div>'
+    +(nx.length?`<div class="sec">ערכים לא אידיאליים</div><div class="typ">${d.cl?`<select id="cls" aria-label="ערכים אופייניים לפי סוג"><option value="">ערכים אופייניים לפי סוג…</option>${d.cl.map((q,i)=>`<option value="${i}">${q[0]}</option>`).join('')}</select>`:''}<button id="idl">אידיאלי</button></div>`+nx.map(row).join(''):'')
+    +(nr.length?'<div class="sec">דירוג וחום (0 = לא נבדק)</div>'+nr.map(row).join(''):'')+(nx.length||nr.length?'<p style="font-size:14px;margin:6px 0 0;color:var(--mut)">הערכים האופייניים הם נקודת פתיחה כללית. לרכיב מסוים הזינו את הערכים מדף הנתונים שלו.</p>':'');
+  const me=()=>ck.comps.find(q=>q.id==c.id),keep=()=>{const y=b.scrollTop;inspector(b);b.scrollTop=y};
+  $('#close').onclick=()=>{sel=null;draw();bar();dock()};if($('#cls'))$('#cls').onchange=e=>{const i=e.target.value;if(i==='')return;const x=ctxOf(me());edit(()=>Object.assign(me().p,d.cl[i][1](me().p,x)),1);keep();hint('הוזנו ערכים של: '+d.cl[i][0])};if($('#idl'))$('#idl').onclick=()=>{edit(()=>ideal(me()),1);keep()};
+  bind(b,fs,()=>me().p,'p-',f=>{if(!f||f.o||f.q){keep();return}const q=me();if($('#sl')&&$('#sl').dataset.k==f.k)$('#sl').value=q.p[f.k]*100;if(!f.t){const h=document.createElement('div');h.innerHTML=field(f,q.p[f.k],'x');const[i,u]=h.querySelectorAll('input,select');$('#p-'+f.k).value=i.value;if($('#p-'+f.k+'-u'))$('#p-'+f.k+'-u').value=u.value}});
+  const sl=$('#sl');if(sl){let b0=null;sl.oninput=()=>{const q=ck.comps.find(q=>q.id==c.id);if(!b0)b0=snap();q.p[sl.dataset.k]=sl.value/100;$('#p-'+sl.dataset.k).value=sl.value;draw()};sl.onchange=()=>{if(b0){past.push(b0);b0=null;future=[];own();changed(1)}}}
+  stress()}
+function stress(){const el=$('#stress');if(!el||!sel||!sel.c)return;const c=ck.comps.find(c=>c.id==sel.c);if(!res||stale||!c||!canI(c)||c.t=='K'){el.innerHTML='';return}
+  const fi=sigF({k:'i',c:c.id}),fu=sigF({k:'u',c:c.id});if(!fi||!fu){el.innerHTML='';return}const a=stats(fi,view),u=stats(fu,view),p=stats(i=>fi(i)*fu(i),view),pk=Math.max(Math.abs(u.mx),Math.abs(u.mi)),src=c.t=='V'||c.t=='I';
+  const X=(l,v)=>`<div>${l}<span class="num">${v}</span></div>`;
+  const over=issues(c).length;
+  el.innerHTML=`<b style="font-size:15px">נמדד בחלון המוצג</b><div class="st">${X('מתח שיא',fmt(pk,'V'))+X('זרם שיא',fmt(Math.max(Math.abs(a.mx),Math.abs(a.mi)),'A'))+X('זרם RMS',fmt(a.rms,'A'))+X('זרם ממוצע',fmt(a.avg,'A'))+(src?X('הספק שסופק',fmt(p.avg,'W')):res.loss[c.name]!==undefined?X(c.p.ld?'הספק בעומס':'הפסד',fmt(res.loss[c.name],'W'))+(c.p.rth>0?X('טמפרטורה',Math.round(res.temp[c.name])+' °C'):''):'')+X('אדוות מתח',fmt(u.mx-u.mi,'V'))}</div>${over?`<p style="color:var(--red);margin:0;font-weight:700">${issues(c).map(esc).join(' ')}</p>`:''}`}
+function pk(c,k){const f=sigF({k,c:c.id});if(!f)return null;const s=stats(f,[res.t[0],res.t[res.t.length-1]]);return s}
+function issues(c){const o=[],p=c.p,u=pk(c,'u'),a=pk(c,'i');if(!u||!a)return o;const U=Math.max(Math.abs(u.mx),Math.abs(u.mi)),I=Math.max(Math.abs(a.mx),Math.abs(a.mi)),rev=c.t=='D'||c.t=='LD'?-u.mi:c.t=='BR'?U:c.t=='QP'?-u.mi:SW(c.t)?u.mx:c.t=='H'?U:0;
+  if(p.vbr>0&&rev>0&&c.t!='SG'){if(rev>=p.vbr*.98)o.push('מגיע למתח הפריצה, '+fmt(p.vbr,'V')+'.');else if(rev>p.vbr*.8)o.push('מעל 80% ממתח הפריצה.')}
+  if(p.vmax>0&&U>p.vmax)o.push('מתח של '+fmt(U,'V')+', מעל המרבי.');if(p.imax>0&&I>p.imax)o.push('זרם של '+fmt(I,'A')+', מעל המרבי.');
+  if(c.t=='L'&&p.isat>0&&I>p.isat)o.push('הזרם מעל זרם הרוויה.');const m=p.isat>0&&pk(c,'im');if(m&&Math.max(m.mx,-m.mi)>p.isat)o.push('הליבה נכנסת לרוויה.');
+  if(p.rth>0&&p.tmax>0&&res.temp[c.name]>p.tmax)o.push('חם מדי: '+Math.round(res.temp[c.name])+'°, המרבי '+p.tmax+'°.');return o}
+function loads(b){if(!res||stale){b.innerHTML=`<p>${busy?'מחשב…':'לחצו "הרצה" כדי לחשב הפסדים וטמפרטורות.'}</p>`;return}
+  const cs=ck.comps.filter(c=>res.loss[c.name]!==undefined||(canI(c)&&issues(c).length)),L=c=>Math.max(0,res.loss[c.name]||0),ld=cs.filter(c=>c.p.ld||c.t=='LO'),ls=cs.filter(c=>!ld.includes(c)),Pl=ld.reduce((a,c)=>a+L(c),0),Px=ls.reduce((a,c)=>a+L(c),0);
+  const row=c=>{const u=pk(c,'u'),a=pk(c,'i'),w=issues(c);return`<tr data-c="${c.id}" class="${w.length?'hw':''}"><td><b class="num">${esc(c.name)}</b><small>${DEF[c.t].n}</small></td><td class="num">${fmt(L(c),'W')}</td><td class="num">${c.p.rth>0?Math.round(res.temp[c.name])+'°':'–'}</td><td class="num">${u?fmt(Math.max(Math.abs(u.mx),Math.abs(u.mi)),'V'):'–'}</td><td class="num">${a?fmt(Math.max(Math.abs(a.mx),Math.abs(a.mi)),'A'):'–'}</td></tr>${w.length?`<tr data-c="${c.id}"><td class="w" colspan="5">${w.map(esc).join(' ')}</td></tr>`:''}`};
+  b.innerHTML=`<div class="st">${[['הספק בעומס',ld.length?fmt(Pl,'W'):'–'],['סך ההפסדים',fmt(Px,'W')],['נצילות',ld.length&&Pl+Px>0?(Pl/(Pl+Px)*100).toFixed(1)+'%':'–']].map(q=>`<div>${q[0]}<span class="num">${q[1]}</span></div>`).join('')}</div>${ld.length?'':'<p style="font-size:14px">כדי לראות נצילות, סמנו נגד אחד כעומס בערכים שלו.</p>'}<table class="ld"><thead><tr><th>רכיב</th><th>הפסד</th><th>טמפ׳</th><th>שיא מתח</th><th>שיא זרם</th></tr></thead><tbody>${ls.sort((a,b)=>issues(b).length-issues(a).length||L(b)-L(a)).map(row).join('')}</tbody></table><p style="font-size:14px;color:var(--mut)">ההפסד הוא ממוצע על סוף ההרצה, והשיאים הם מכל ההרצה. טמפרטורה = סביבה + הפסד × התנגדות תרמית, במצב יציב. רכיב עם ערכים אידיאליים מראה פחות הפסדים מהמציאות. בדגם האידיאלי של הטרנזיסטור אין הפסדי מיתוג.</p>`;
+  b.onclick=e=>{const r=e.target.closest('tr[data-c]');if(!r||tab!='loads')return;sel={c:r.dataset.c};insp=true;tab='parts';dock();bar();draw()}}
+const SF=[F('fsw','תדר מיתוג','Hz'),F('dead','זמן מת','s'),F('tstop','משך ההרצה','s'),F('tstart','להקליט החל מ-','s'),F('ta','טמפרטורת סביבה','°C'),F('heat','התנגדות לפי חום','',YN('לא','כן, שני מעברים')),F('res','דיוק','',{o:{50:'מהיר',100:'רגיל',250:'מדויק',400:'מדויק מאוד'}})];
+const clsOf=c=>{const p=c.p,lf=ck.comps.some(q=>q.t=='V'&&q.p.mode=='sin'&&q.p.f<500);return SW(c.t)&&c.t=='Q'?(p.vbr>=400?1:0):c.t=='D'?(p.vbr>=5000?4:lf&&p.vbr>=400?1:p.vbr<=200?2:0):c.t=='R'?(res&&res.loss[c.name]>.5?1:0):c.t=='C'?(p.c<5e-6?2:0):'X Y'.includes(c.t)&&lf?1:0};
+function settings(b){b.innerHTML=`<div class="sec" style="border:0;margin-top:0;padding-top:0">כל הרכיבים במעגל</div><div class="typ"><button id="allt">ערכים אופייניים</button><button id="alli">אידיאלי</button></div><div class="f"><label for="nw">רכיב חדש נוסף עם</label><select id="nw"><option value="t">ערכים אופייניים</option><option value="i" ${LS.get('idealNew')?'selected':''}>ערכים אידיאליים</option></select></div><div class="sec">הגדרות הרצה</div>`+SF.map(f=>`<div class="f"><label for="s-${f.k}">${f.l}</label>${field(f,ck.set[f.k],'s-'+f.k)}</div>`).join('')+'<p style="font-size:14px;margin:6px 0 0">תדר המיתוג והזמן המת חלים על כל הטרנזיסטורים עם PWM פנימי ועל הבקר. בדיקת תוצאה: הריצו שוב בדיוק גבוה יותר. אם הגלים השתנו, השתמשו בדיוק הגבוה.</p>';
+  $('#nw').onchange=e=>LS.set('idealNew',e.target.value=='i');$('#alli').onclick=()=>{edit(()=>{ck.comps.forEach(ideal);ck.set.heat=false},1);settings(b);hint('כל הרכיבים אידיאליים עכשיו')};$('#allt').onclick=()=>{const x=ck.comps.map(ctxOf);edit(()=>{ck.comps.forEach((c,i)=>{const q=DEF[c.t].cl;if(q)Object.assign(c.p,q[clsOf(c)][1](c.p,x[i]))});ck.set.heat=true},1);settings(b);hint('הוזנו ערכים אופייניים לכל הרכיבים')};
+  bind(b,SF,()=>ck.set,'s-',()=>{ck.set.res=+ck.set.res;view=null;settings(b)})}
+const LIMITS=`<div class="lim"><b>מה הסימולציה לא מראה</b><ul><li>רכיב מתנהג לא אידיאלי רק לפי הערכים שהוזנו לו. ערך 0 פירושו שהתופעה כבויה.</li><li>השראות וקיבול של המעגל המודפס, צימוד והפרעות EMI, אלא אם תוסיפו אותם כרכיבים.</li><li>חום מחושב במצב יציב בלבד, בלי זמן התחממות, פרט ל-NTC. הפסדי ליבה מיוצגים בנגד קבוע.</li><li>זנב הכיבוי של IGBT, תלות של קיבולי הטרנזיסטור במתח, ומפל של דיודה לפי חום.</li><li>פריצת בידוד, זחילה וקורונה במתח גבוה.</li></ul>המודל טוב להבנת הטופולוגיה ולהערכה ראשונה. הוא לא מאשר תכנון, ולא מחליף מדידה, דפי נתונים או נוהל בטיחות במתח גבוה.</div>`;
+function info(b){b.innerHTML='<div id="info"></div>';const el=b.firstChild,tx=ck.info||'בונים: לשונית "רכיבים", לחיצה על רכיב מוסיפה אותו לסכמה. גרירה מהעיגול בקצה הרכיב מותחת חוט.\nמריצים: "הרצה" למעלה.\nמודדים: בלשונית "סקופ" לחצו על חוט כדי לראות מתח, או על רכיב ואז "זרם".\nכל מעגל צריך הארקה אחת לפחות.';for(const t of tx.split('\n')){const p=document.createElement('p');p.textContent=t;el.append(p)}el.insertAdjacentHTML('beforeend',LIMITS)}
+
+/* ---------- הרצה ---------- */
+let wk=null;const wsrc='const E=('+engine+')();onmessage=e=>{let r;try{r=E(e.data.n,p=>postMessage({p}))}catch(x){r={err:"שגיאה בחישוב: "+x.message}}postMessage({r},r.t?[r.t.buffer,r.d.buffer]:[])}';
+function worker(){if(wk)return wk;try{wk=new Worker(URL.createObjectURL(new Blob([wsrc],{type:'text/javascript'})));wk.onerror=()=>{wk=null;if(busy){const b=busy;busy=null;noW=true;run(b.auto)}}}catch(e){wk=null;noW=true}return wk}
+let noW=false,autoT=0;
+function check(){if(!N.real.length)return'הסכמה ריקה. הוסיפו רכיבים או פתחו מעגל מוכן.';if(!N.real.some(c=>c.t=='V'||c.t=='I'||(c.t=='C'&&c.p.v0)||(c.t=='L'&&c.p.i0)))return'אין מקור במעגל. הוסיפו מקור מתח.';
+  for(const c of N.real){const q=N.cn[c.id];if(c.t=='V'&&q[0]==q[1])return c.name+' מקוצר: שני ההדקים שלו על אותו חוט.'}
+  const est=ck.set.tstop*Math.max(ck.comps.some(c=>SW(c.t)||c.t=='K')?ck.set.fsw:0,...ck.comps.filter(c=>c.p.mode&&c.p.mode!='dc').map(c=>c.p.f))*ck.set.res;if(est>4e6)return'ההרצה ארוכה מדי לטלפון ('+fmt(est)+' צעדים). קצרו את משך ההרצה או הורידו דיוק.';return''}
+function auto(){clearTimeout(autoT);if(res&&lastMs<1500)autoT=setTimeout(()=>{if(!g&&!check())run(true);else if(tab=='scope')scope()},350);else if(tab=='scope')scope()}
+function run(au){clearTimeout(autoT);if(busy){wk&&wk.terminate();wk=null;busy=null}
+  N=nets(ck);const e=check();if(e){err=e;res=au?res:null;if(!au){tab='scope';dock()}return}
+  const M=N,snapC=clone(ck.comps),t0=performance.now();busy={auto:au};if(!au&&tab!='scope'){tab='scope';dock();af=true}
+  const done=r=>{busy=null;lastMs=performance.now()-t0;runBtn();if(r.err){err=r.err;res=au?res:null;stale=true}else{const first=!res||res.tstop!=ck.set.tstop||!view;err='';res=Object.assign(r,{N:M,comps:snapC,tstop:ck.set.tstop});stale=false;if(first)view=defView()}if(tab=='scope')scope();else if(tab=='loads')loads($('#body'));else stress()};
+  const nl=netlist(ck,N),w=!noW&&worker();runBtn(0);
+  if(w){w.onmessage=e=>{if(e.data.r)done(e.data.r);else runBtn(e.data.p)};w.postMessage({n:nl})}else setTimeout(()=>{let r;try{r=engine()(nl)}catch(x){r={err:x.message}}done(r)},30)}
+function runBtn(p){$('#run').textContent=busy?'עצור '+Math.round((p||0)*100)+'%':'הרצה'}
+$('#run').onclick=()=>{if(busy){wk&&wk.terminate();wk=null;busy=null;runBtn();return}run()};
+const fmax=()=>{const s=ck.comps.filter(c=>(c.t=='V'||c.t=='I')&&c.p.mode!='dc').map(c=>c.p.f);if(ck.comps.some(c=>(SW(c.t)&&c.p.drive!='pin')||c.t=='K'))s.push(ck.set.fsw);return s.length?Math.max(...s):0};
+const defView=()=>{const e=res.t[res.t.length-1];if(ck.all)return[res.t[0],e];const f=fmax(),l=f?Math.min(e,4/f):e;return e*f<12?[res.t[0]||0,e]:[e-l,e]};
+
+/* ---------- סקופ ---------- */
+function sigF(p){if(!res)return null;const q=res.N.cn[p.c],c=res.comps.find(c=>c.id==p.c);if(!q||!c)return null;const d=res.d,M=res.M;
+  if(p.k=='v'||p.k=='u'){const a=p.k=='v'?q[p.pin]:q[0],b=p.k=='v'||c.t=='A'||c.t=='CP'?0:SW(c.t)||c.t=='N'||c.t=='NP'||c.t=='T'?q[2]:c.t=='O'||c.t=='BR'||c.t=='DR'?q[3]:c.t=='XP'?q[1]:q[1],a2=p.k=='u'&&'O BR DR A CP'.split(' ').includes(c.t)?q[2]:a;if(a2===undefined)return null;return i=>(a2?d[i*M+a2-1]:0)-(b?d[i*M+b-1]:0)}
+  const j=res.sigs.findIndex(s=>s.c==c.name&&s.k==p.k);const k=c.t=='K'?100:1;return j<0?null:i=>d[i*M+j]*k}
+const idx=t=>{let a=0,b=res.t.length-1;while(a<b){const m=(a+b)>>1;if(res.t[m]<t)a=m+1;else b=m}return a};
+function stats(f,v){const t=res.t;let i=Math.max(1,idx(v[0])),e=idx(v[1]),s=0,q=0,w=0,mi=1e99,mx=-1e99,p=f(i-1);for(;i<=e;i++){const y=f(i),h=t[i]-t[i-1];s+=(y+p)/2*h;q+=(y*y+y*p+p*p)/3*h;w+=h;if(y<mi)mi=y;if(y>mx)mx=y;p=y}return{avg:s/w,rms:Math.sqrt(q/w),mi,mx}}
+function pName(p){if(p.n)return p.n;const c=ck.comps.find(c=>c.id==p.c);if(!c)return'';if(p.k=='v'){const l=N.names[N.cn[c.id][p.pin]];return l?'מתח '+l:'מתח ב-'+c.name+' · '+DEF[c.t].pins[p.pin][2]}return(p.k=='u'?'מתח על ':c.t=='K'?'מחזור פעולה ':'זרם ')+c.name+({i2:c.t=='O'?' (LED)':c.t=='XP'?' (ראשוני 2)':' (משני)',i3:c.t=='XP'?' (משני)':' (משני 2)',i4:' (משני 2)',im:' (מגנוט)'}[p.k]||'')}
+const pUnit=p=>p.k=='v'||p.k=='u'?'V':ck.comps.find(c=>c.id==p.c)?.t=='K'?'%':'A';
+function scope(){if(tab!='scope')return;const b=$('#body');
+  const ms=[];if(err)ms.push(['e',err]);if(N.noG&&N.real.length)ms.push(['','אין הארקה בסכמה. המתחים נמדדים ביחס לקוטב השלילי של המקור.']);if(N.open.length)ms.push(['','לא מחובר: '+N.open.slice(0,4).join(', ')+(N.open.length>4?' ועוד '+(N.open.length-4):'')]);if(res&&stale&&!busy)ms.push(['','הסכמה השתנתה. לחצו "הרצה" לעדכון.']);if(res)for(const w of res.warn)ms.push(['',w]);
+  const e=res&&res.t[res.t.length-1],f=fmax(),full=res&&view&&view[0]<=res.t[0]*1.001+1e-12&&view[1]>=e*.999;
+  b.innerHTML=`<div id="scope">${res?`<div class="tl"><button id="v-all" aria-pressed="${!!full}">כל ההרצה</button>${f?'<button id="v-cyc">מחזורים אחרונים</button>':''}<button id="v-cur" aria-pressed="${!!cursors}">סמנים</button><button id="v-in" aria-label="הגדלת זמן">+</button><button id="v-out" aria-label="הקטנת זמן">−</button></div>`:''}${ms.map(m=>`<div class="msg ${m[0]}">${esc(m[1])}</div>`).join('')}<div id="curs" class="msg" style="color:#e6edf3"></div><div id="lanes">${res?ck.probes.map((p,i)=>`<div class="lane"><div class="lh"><b style="color:${COL[i%6]}">${esc(pName(p))}</b><span class="num"></span><button data-x="${i}" aria-label="הסרת מדידה"><svg class="ic" style="width:16px;height:16px" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><canvas></canvas></div>`).join('')+(ck.probes.length?'<canvas id="axis"></canvas>':''):''}</div>${ck.probes.length&&res?'':`<p>${res?'':'לחצו "הרצה" כדי לחשב. '}לחצו על חוט בסכמה למדידת מתח, או על רכיב ואז "זרם".</p>`}<p style="color:#a3afba">הדיוק תלוי בערכים שהוזנו לרכיבים. מגבלות המודל בלשונית הסבר.</p></div>`;
+  if(!res)return;if(!view)view=defView();
+  const s=(id,f)=>{const q=$(id);if(q)q.onclick=()=>{f();scope()}};s('#v-all',()=>view=[res.t[0],e]);s('#v-cyc',()=>{view=[Math.max(0,e-3/f),e]});s('#v-cur',()=>{const w=view[1]-view[0];cursors=cursors?null:[view[0]+w*.3,view[0]+w*.7]});s('#v-in',()=>zoom(.5));s('#v-out',()=>zoom(2));
+  b.querySelectorAll('[data-x]').forEach(q=>q.onclick=()=>{edit(()=>ck.probes.splice(+q.dataset.x,1),1);scope()});
+  gest($('#lanes'));plot()}
+function zoom(k,c=.5){const e=res.t[res.t.length-1],s=res.t[0],w=Math.min(e-s,Math.max((e-s)*1e-5,(view[1]-view[0])*k)),m=view[0]+(view[1]-view[0])*c;let a=Math.max(s,Math.min(e-w,m-w*c));view=[a,a+w]}
+function nice(r){const p=10**Math.floor(Math.log10(r));const m=r/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p}
+let raf=0;const plotSoon=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;plot()})};
+const LM=50;
+function plot(){const el=$('#lanes');if(!el||!res)return;const cs=[...el.querySelectorAll('.lane')],t=res.t,i0=Math.max(0,idx(view[0])-1),i1=Math.min(t.length-1,idx(view[1])+1),dpr=Math.min(3,devicePixelRatio||1);let cur=[];
+  const step=nice((view[1]-view[0])/4),tk=[];for(let q=Math.ceil(view[0]/step)*step;q<=view[1];q+=step)tk.push(q);
+  cs.forEach((l,n)=>{const cv=l.querySelector('canvas'),w=cv.clientWidth,h=cv.clientHeight,x=cv.getContext('2d');cv.width=w*dpr;cv.height=h*dpr;x.scale(dpr,dpr);x.direction='ltr';const p=ck.probes[n],f=sigF(p),u=pUnit(p);
+    if(!f){l.querySelector('.num').textContent='הריצו שוב';return}
+    const st=stats(f,view);l.querySelector('.num').textContent=`avg ${fmt(st.avg,u)}  rms ${fmt(st.rms,u)}  p-p ${fmt(st.mx-st.mi,u)}`;
+    let a=st.mi,b=st.mx;const sc=Math.max(Math.abs(a),Math.abs(b));if(b-a<sc*2e-3||b-a<1e-12){const m=(a+b)/2,d=Math.max(sc*5e-3,1e-9);a=m-d;b=m+d}const pd=(b-a)*.1;a-=pd;b+=pd;
+    const X=q=>LM+(q-view[0])/(view[1]-view[0])*(w-LM-4),Y=v=>h-(v-a)/(b-a)*h;
+    x.font='11px "IBM Plex Mono",monospace';x.lineWidth=1;x.strokeStyle='#223140';x.beginPath();for(const q of tk){x.moveTo(X(q),0);x.lineTo(X(q),h)}const ys=nice((b-a)/3);const yl=[];for(let v=Math.ceil(a/ys)*ys;v<=b;v+=ys){x.moveTo(LM,Y(v));x.lineTo(w,Y(v));yl.push(v)}x.stroke();
+    x.fillStyle='#a3afba';x.textAlign='right';x.textBaseline='middle';const dg=Math.max(2,Math.min(6,Math.ceil(Math.log10(Math.max(Math.abs(a),Math.abs(b))/ys))+1));for(const v of yl)if(Y(v)>6&&Y(v)<h-5)x.fillText(fmt(Math.abs(v)<ys*1e-6?0:v,'',dg),LM-5,Y(v));
+    if(a<0&&b>0){x.strokeStyle='#4a5c6d';x.beginPath();x.moveTo(LM,Y(0));x.lineTo(w,Y(0));x.stroke()}
+    x.save();x.beginPath();x.rect(LM,0,w-LM,h);x.clip();x.strokeStyle=COL[n%6];x.lineWidth=1.6;x.lineJoin='round';x.beginPath();
+    if(i1-i0<w*3){for(let i=i0;i<=i1;i++){const q=X(t[i]),y=Y(f(i));i==i0?x.moveTo(q,y):x.lineTo(q,y)}}
+    else{let px=-1,mi=0,mx=0,la=0,st=true;for(let i=i0;i<=i1;i++){const q=Math.round(X(t[i])),y=Y(f(i));if(q!=px){if(px>=0){x.lineTo(px,mi);x.lineTo(px,mx);x.lineTo(px,la)}if(st){x.moveTo(q,y);st=false}else x.lineTo(q,y);px=q;mi=mx=y}if(y<mi)mi=y;if(y>mx)mx=y;la=y}x.lineTo(px,mi);x.lineTo(px,mx)}
+    x.stroke();if(cursors){x.setLineDash([4,3]);x.strokeStyle='#e6edf3';x.lineWidth=1;x.fillStyle='#e6edf3';x.textAlign='left';cursors.forEach((c,k)=>{x.beginPath();x.moveTo(X(c),0);x.lineTo(X(c),h);x.stroke();if(!n)x.fillText('AB'[k],X(c)+3,8)});cur.push([p,u,f(idx(cursors[0])),f(idx(cursors[1]))])}x.restore()});
+  const ax=$('#axis');if(ax){const w=ax.clientWidth,x=ax.getContext('2d');ax.width=w*dpr;ax.height=20*dpr;x.scale(dpr,dpr);x.direction='ltr';x.font='11px "IBM Plex Mono",monospace';x.fillStyle='#a3afba';x.textBaseline='middle';x.textAlign='center';const dg=Math.min(7,Math.max(3,Math.ceil(Math.log10(view[1]/step))+1));for(const q of tk){const X=LM+(q-view[0])/(view[1]-view[0])*(w-LM-4);if(X>LM+16&&X<w-24)x.fillText(fmt(q,'s',dg),X,10)}}
+  const c=$('#curs');if(c){if(!cursors)c.textContent='';else{const d=Math.abs(cursors[1]-cursors[0]);c.innerHTML=`<bdi class="num">Δt ${fmt(d,'s')}</bdi> · <bdi class="num">1/Δt ${fmt(1/d,'Hz')}</bdi>`+cur.map((q,i)=>`<br><span style="color:${COL[ck.probes.indexOf(q[0])%6]}">${esc(pName(q[0]))}</span> <bdi class="num">A ${fmt(q[2],q[1])}  B ${fmt(q[3],q[1])}  Δ ${fmt(q[3]-q[2],q[1])}</bdi>`).join('')}}
+  const e=res.t[res.t.length-1],al=$('#v-all');if(al)al.setAttribute('aria-pressed',view[0]<=res.t[0]*1.001+1e-12&&view[1]>=e*.999)}
+function gest(el){const Q=new Map();let s=null;const w=()=>{const r=el.getBoundingClientRect();return[r.left+LM,r.width-LM-4]};
+  const fr=x=>{const[a,b]=w();return(x-a)/b};const body=$('#body');
+  const start=()=>{const a=[...Q.values()];s={v:[...view],p:a.map(q=>[...q]),sc:body.scrollTop};if(a.length==1&&cursors){const d=cursors.map(c=>Math.abs((c-view[0])/(view[1]-view[0])-fr(a[0][0]))*w()[1]);const k=d[0]<d[1]?0:1;if(d[k]<26)s.c=k}};
+  el.onpointerdown=e=>{if(e.target.closest('button'))return;el.setPointerCapture(e.pointerId);Q.set(e.pointerId,[e.clientX,e.clientY]);start()};
+  el.onpointermove=e=>{if(!Q.has(e.pointerId)||!s)return;Q.set(e.pointerId,[e.clientX,e.clientY]);const a=[...Q.values()],W=w()[1],L=s.v[1]-s.v[0],E=res.t[res.t.length-1],S=res.t[0];
+    if(a.length==1){const dx=a[0][0]-s.p[0][0],dy=a[0][1]-s.p[0][1];if(s.c!==undefined){cursors[s.c]=Math.max(view[0],Math.min(view[1],view[0]+fr(a[0][0])*L));plotSoon();return}
+      if(!s.m){if(Math.hypot(dx,dy)<6)return;s.m=Math.abs(dy)>Math.abs(dx)?'y':'x'}if(s.m=='y'){body.scrollTop=s.sc-dy;return}
+      let q=s.v[0]-dx/W*L;q=Math.max(S,Math.min(E-L,q));view=[q,q+L]}
+    else if(s.p.length>1){const d0=Math.max(20,Math.abs(s.p[0][0]-s.p[1][0])),d=Math.max(20,Math.abs(a[0][0]-a[1][0])),m0=fr((s.p[0][0]+s.p[1][0])/2),m=fr((a[0][0]+a[1][0])/2),l=Math.min(E-S,Math.max((E-S)*1e-5,L*d0/d)),c=s.v[0]+m0*L;let q=Math.max(S,Math.min(E-l,c-m*l));view=[q,q+l]}
+    plotSoon()};
+  el.onpointerup=el.onpointercancel=e=>{Q.delete(e.pointerId);if(Q.size)start();else s=null};
+  el.onwheel=e=>{if(!e.ctrlKey&&!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&body.scrollHeight>body.clientHeight)return;e.preventDefault();zoom(Math.exp((e.deltaY||e.deltaX)*.004),Math.max(0,Math.min(1,fr(e.clientX))));plotSoon()}}
+
+/* ---------- שמירה ומעגלים ---------- */
+let db=null,pend={},dbState='';
+function save(){if(cur.tpl)return;mine[cur.id]={name:ck.name,updated:Date.now(),json:JSON.stringify(ck)};LS.set('mine',mine);LS.set('last',cur);push(cur.id)}
+const busyDb={};
+function push(id){if(!db)return;clearTimeout(pend[id]);pend[id]=setTimeout(async()=>{if(busyDb[id])return push(id);const m=mine[id];if(!m)return;busyDb[id]=1;try{await db.doc('circuits/'+id).set({name:m.name,updated:m.updated,json:m.json});if(mine[id]){mine[id].synced=m.updated;LS.set('mine',mine)}dbState='ok'}catch(e){dbState='err'}busyDb[id]=0},1200)}
+async function connect(){if(!window.claude||!claude.use)return;try{db=await claude.use('db')}catch(e){}if(!db)return;
+  db.collection('circuits').onSnapshot(s=>{const seen={};let ch=false;for(const d of s.docs){const v=d.data(),id=d.id;if(!v||typeof v.json!='string')continue;seen[id]=1;const m=mine[id];if(!m||v.updated>m.updated){try{JSON.parse(v.json)}catch(e){continue}mine[id]={name:String(v.name),updated:+v.updated,json:v.json,synced:+v.updated};ch=true;if(cur.id==id&&!g){ck=valid(JSON.parse(v.json))||ck;past=[];future=[];sel=null;stale=true;draw();bar();dock()}}}
+    if(s.metadata&&!s.metadata.fromCache){for(const id in mine)if(!seen[id]){if(mine[id].synced&&mine[id].synced==mine[id].updated&&!busyDb[id]&&id!=cur.id){delete mine[id];ch=true}else if(!mine[id].synced)push(id)}else if(mine[id].synced!=mine[id].updated)push(id);dbState='ok'}
+    if(ch){LS.set('mine',mine);if($('#lib').open)lib()}},()=>{dbState='err'})}
+function load(c,where,go=true){ck=c;ck.probes=ck.probes||[];cur=where;LS.set('last',cur);sel=null;past=[];future=[];res=null;view=null;cursors=null;err='';stale=false;wireMode=false;$('#wire').setAttribute('aria-pressed',false);tab=ck.comps.length?'scope':'parts';draw();bar();dock();requestAnimationFrame(()=>{fit();if(go&&ck.comps.length)run()})}
+function valid(o){if(!o||!Array.isArray(o.comps)||!Array.isArray(o.wires)||!o.set)return null;const k={name:String(o.name||'מעגל').slice(0,60),comps:[],wires:[],probes:[],set:{},info:typeof o.info=='string'?o.info:''};
+  for(const[a,d]of Object.entries({fsw:1e5,dead:1e-7,tstop:1e-3,tstart:0,res:100,ta:25}))k.set[a]=isFinite(+o.set[a])?+o.set[a]:d;k.set.heat=!!o.set.heat;
+  const ok=s=>/^[\w-]{1,20}$/.test(s);for(const c of o.comps){if(!Object.hasOwn(DEF,c.t)||!ok(c.id)||!isFinite(c.x+c.y))return null;const p={};for(const q in DEF[c.t].p){const d=DEF[c.t].p[q],v=c.p&&c.p[q];p[q]=typeof v==typeof d&&(typeof v!='number'||isFinite(v))?v:d}k.comps.push({id:c.id,t:c.t,name:String(c.name).slice(0,12),x:Math.round(c.x),y:Math.round(c.y),r:c.r&3,m:c.m?1:0,p})}
+  for(const w of o.wires){if(!ok(w.id))return null;const q=[w.x1,w.y1,w.x2,w.y2].map(Math.round);if(!q.every(isFinite))return null;k.wires.push({id:w.id,x1:q[0],y1:q[1],x2:q[2],y2:q[3],b:w.b?1:0})}
+  for(const p of o.probes||[])if(['v','i','i2','i3','i4','im','u'].includes(p.k)&&k.comps.some(c=>c.id==p.c))k.probes.push({k:p.k,c:p.c,...(p.k=='v'?{pin:p.pin|0}:{}),...(p.n?{n:String(p.n)}:{})});return k}
+let offS='';const offTxt=()=>{const o=$('#off');if(o)o.textContent=offS};
+if(document.querySelector('link[rel=manifest]')&&'serviceWorker'in navigator){offS='שומר את האפליקציה לעבודה בלי אינטרנט…';const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offS='האפליקציה שמורה במכשיר ועובדת בלי אינטרנט.';offTxt();if(!had)hint('מוכן לעבודה בלי אינטרנט',5000)}).catch(()=>{offS='השמירה לעבודה בלי אינטרנט נכשלה. פתחו שוב כשיש קליטה.';offTxt()});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)hint('גרסה חדשה מוכנה. סגרו ופתחו את האפליקציה',6000)})}
+const X='<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function lib(){const d=$('#lib'),ids=Object.keys(mine).sort((a,b)=>mine[b].updated-mine[a].updated),gs=[...new Set(TPL.map(t=>t.g))];
+  d.innerHTML=`<div class="top"><b>מעגלים</b><button id="lx" aria-label="סגירה">${X}</button></div><div class="in"><div class="btns"><button class="pri" id="new">מעגל חדש</button><button id="ren">שם וטקסט המעגל</button><claude-share></claude-share><claude-comment></claude-comment></div><div id="more"></div>
+  <h3>המעגלים שלי</h3>${ids.length?ids.map(i=>`<div class="row"><button data-o="${esc(i)}">${esc(mine[i].name)}<small>${new Date(mine[i].updated).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}</small></button><button data-d="${esc(i)}">מחק</button></div>`).join('')+`<p><small>${db&&dbState!='err'?'נשמר בחשבון שלך וזמין בכל מכשיר.':'נשמר רק במכשיר הזה. מחיקת האפליקציה מוחקת גם את המעגלים, אז כדאי לגבות.'}</small></p>`:'<p>עדיין אין. כל שינוי במעגל מוכן נשמר כאן אוטומטית כעותק.</p>'}
+  ${gs.map(q=>`<h3>${q}</h3>`+TPL.filter(t=>t.g==q).map(t=>`<div class="row"><button data-t="${t.id}">${t.f().name}<small>${t.s}</small></button></div>`).join('')).join('')}<p id="off" role="status"></p></div>`;offTxt();
+  d.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='lx')d.close();
+    if(b.id=='new'){d.close();load({name:'מעגל חדש',comps:[],wires:[],probes:[],set:{fsw:1e5,dead:1e-7,tstop:1e-3,tstart:0,res:100,ta:25,heat:false}},{id:'u'+Date.now().toString(36)})}
+    if(b.dataset.t){d.close();load(TPL.find(t=>t.id==b.dataset.t).f(),{tpl:b.dataset.t})}
+    if(b.dataset.o){let k=null;try{k=valid(JSON.parse(mine[b.dataset.o].json))}catch(x){}if(k){d.close();load(k,{id:b.dataset.o})}}
+    if(b.dataset.d){if(b.textContent!='למחוק?'){b.textContent='למחוק?';b.style.color='var(--red)';return}const id=b.dataset.d;clearTimeout(pend[id]);delete mine[id];LS.set('mine',mine);if(db)db.doc('circuits/'+id).delete().catch(()=>{});if(cur.id==id)load(TPL[1].f(),{tpl:'buck'});lib()}
+    if(b.id=='ren')more()};if(!d.open)d.showModal()}
+function more(){const m=$('#more');m.innerHTML='<label for="nm">שם המעגל הפתוח</label><div class="btns" style="margin-top:4px"><input id="nm" maxlength="60" style="flex:1"><button id="nmk">שמירה</button></div><label for="tx">טקסט המעגל, להעתקה או להדבקה</label><textarea id="tx" spellcheck="false"></textarea><div class="btns"><button id="cp">העתקה</button><button id="im">טעינה מהטקסט</button><button id="bk">גיבוי כל המעגלים שלי</button></div><p id="mm" role="status"></p>';
+  $('#nm').value=ck.name;$('#tx').value=JSON.stringify(ck);$('#nmk').onclick=()=>{const v=$('#nm').value.trim();if(!v)return;own();ck.name=v;save();draw();lib();};
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText($('#tx').value);$('#mm').textContent='הועתק.'}catch(e){$('#tx').select();$('#mm').textContent='ההעתקה נחסמה. הטקסט מסומן, העתיקו ידנית.'}};
+  $('#bk').onclick=()=>{const a=Object.values(mine).map(m=>{try{return JSON.parse(m.json)}catch(e){return null}}).filter(Boolean);$('#tx').value=JSON.stringify({all:a});$('#mm').textContent=a.length?'הטקסט כולל '+a.length+' מעגלים. העתיקו ושמרו אותו, למשל בפתקים.':'עדיין אין מעגלים שמורים.'};
+  $('#im').onclick=()=>{let k=null;try{const o=JSON.parse($('#tx').value);if(Array.isArray(o.all)){const v=o.all.map(valid).filter(Boolean);v.forEach((q,i)=>{const id='u'+Date.now().toString(36)+i;mine[id]={name:q.name,updated:Date.now(),json:JSON.stringify(q)};push(id)});LS.set('mine',mine);lib();hint('נטענו '+v.length+' מעגלים');return}}catch(e){}try{k=valid(JSON.parse($('#tx').value))}catch(e){}if(!k){$('#mm').textContent='הטקסט לא תקין. הדביקו את כל הטקסט שהועתק מהאפליקציה.';return}$('#lib').close();load(k,{id:'u'+Date.now().toString(36)});save()}}
+$('#name').onclick=lib;
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('#lib').open)return;if((e.metaKey||e.ctrlKey)&&e.key=='z'){e.preventDefault();e.shiftKey?undoTo(future,past):undoTo(past,future)}else if((e.key=='Delete'||e.key=='Backspace')&&sel)$('[data-a=del]').click();else if(e.key=='r'&&sel&&sel.c)$('[data-a=rot]').click()});
+let rz=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{if(!g){if(af)fit();else reveal()}plot()})});ro.observe($('#stage'));
+const last=LS.get('last');let st=null;if(last&&last.id&&mine[last.id])try{st=valid(JSON.parse(mine[last.id].json))}catch(e){}
+if(st)load(st,last);else{const t=TPL.find(t=>last&&t.id==last.tpl)||TPL[1];load(t.f(),{tpl:t.id})}
+connect();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});document.fonts&&document.fonts.ready.then(()=>draw());
+window.__t={get ck(){return ck},get res(){return res},get T(){return T},get N(){return N},get err(){return err}};
+}</script></body></html>
